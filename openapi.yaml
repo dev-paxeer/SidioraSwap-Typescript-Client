@@ -1,0 +1,593 @@
+openapi: 3.0.3
+info:
+  title: SidioraGraph SwapDex API
+  description: |
+    API for token trading on SidioraSwap DEX (Uniswap V2/V3 compatible).
+    Provides token listings, pool info, candles, trades, and global stats.
+  version: 1.0.0
+  contact:
+    name: Sidiora Team
+
+servers:
+  - url: http://localhost:3000
+    description: Local development
+  - url: https://us-east-1.ag-v2api.sidiora.xyz
+    description: Production
+
+tags:
+  - name: Tokens
+    description: Token listings and details
+  - name: Pools
+    description: Liquidity pool info
+  - name: Stats
+    description: Global DEX statistics
+  - name: TradingView
+    description: TradingView Universal Data Feed (UDF) endpoints
+  - name: WebSocket
+    description: Real-time WebSocket feeds
+
+paths:
+  /udf/config:
+    get:
+      tags: [TradingView]
+      summary: TradingView UDF configuration
+      operationId: udfConfig
+      responses:
+        '200':
+          description: UDF configuration
+          content:
+            application/json:
+              schema:
+                type: object
+  /udf/time:
+    get:
+      tags: [TradingView]
+      summary: TradingView UDF server time
+      operationId: udfTime
+      responses:
+        '200':
+          description: Server time as Unix seconds (string)
+          content:
+            text/plain:
+              schema:
+                type: string
+  /udf/symbols:
+    get:
+      tags: [TradingView]
+      summary: TradingView UDF symbol resolver
+      operationId: udfSymbols
+      parameters:
+        - name: symbol
+          in: query
+          required: true
+          schema:
+            type: string
+          description: Symbol to resolve (e.g. PAX/USD, TOKEN/PAX)
+      responses:
+        '200':
+          description: Symbol info
+          content:
+            application/json:
+              schema:
+                type: object
+        '404':
+          description: Symbol not found
+  /udf/search:
+    get:
+      tags: [TradingView]
+      summary: TradingView UDF symbol search
+      operationId: udfSearch
+      parameters:
+        - name: query
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+      responses:
+        '200':
+          description: Search results
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+  /udf/history:
+    get:
+      tags: [TradingView]
+      summary: TradingView UDF historical bars (OHLCV)
+      operationId: udfHistory
+      parameters:
+        - name: symbol
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+          description: Unix seconds
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: integer
+            format: int64
+          description: Unix seconds
+        - name: resolution
+          in: query
+          required: true
+          schema:
+            type: string
+          description: TradingView resolution (e.g. 1, 5, 15, 60, 1D)
+      responses:
+        '200':
+          description: Historical bars response
+          content:
+            application/json:
+              schema:
+                type: object
+  /ws/prices:
+    get:
+      tags: [WebSocket]
+      summary: WebSocket price feed
+      operationId: wsPrices
+      responses:
+        '101':
+          description: Switching Protocols
+  /ws/trades:
+    get:
+      tags: [WebSocket]
+      summary: WebSocket trade feed
+      operationId: wsTrades
+      parameters:
+        - name: tokens
+          in: query
+          required: false
+          schema:
+            type: string
+          description: Comma-separated token addresses to filter
+      responses:
+        '101':
+          description: Switching Protocols
+  /ws/launchpad/{id}:
+    get:
+      tags: [WebSocket]
+      summary: WebSocket launchpad-specific feed
+      operationId: wsLaunchpad
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '101':
+          description: Switching Protocols
+  /ws/all:
+    get:
+      tags: [WebSocket]
+      summary: WebSocket combined feed
+      operationId: wsAll
+      responses:
+        '101':
+          description: Switching Protocols
+  /api/swap/tokens:
+    get:
+      tags: [Tokens]
+      summary: List all indexed tokens
+      operationId: listTokens
+      description: Returns up to 100 tokens ordered by market cap
+      responses:
+        '200':
+          description: List of tokens
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenListResponse'
+        '500':
+          description: Internal server error
+
+  /api/swap/tokens/{address}:
+    get:
+      tags: [Tokens]
+      summary: Get token details
+      operationId: getToken
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Token contract address
+          example: "0xe5ccf339d1c89c7e6c6768b28507f78b861fc1de"
+      responses:
+        '200':
+          description: Token details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenDetailResponse'
+        '404':
+          description: Token not found
+        '500':
+          description: Internal server error
+
+  /api/swap/tokens/{address}/candles:
+    get:
+      tags: [Tokens]
+      summary: Get OHLCV candles for a token
+      operationId: getTokenCandles
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Token contract address
+        - name: tf
+          in: query
+          schema:
+            type: string
+            enum: ["1m", "5m", "15m", "1h", "4h", "1d"]
+            default: "1h"
+          description: Candle timeframe
+        - name: from
+          in: query
+          schema:
+            type: integer
+            format: int64
+          description: Start timestamp (Unix seconds)
+        - name: to
+          in: query
+          schema:
+            type: integer
+            format: int64
+          description: End timestamp (Unix seconds)
+      responses:
+        '200':
+          description: Candle data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CandleListResponse'
+        '500':
+          description: Internal server error
+
+  /api/swap/tokens/{address}/trades:
+    get:
+      tags: [Tokens]
+      summary: Get recent trades for a token
+      operationId: getTokenTrades
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Token contract address
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 50
+            maximum: 500
+          description: Number of trades to return
+      responses:
+        '200':
+          description: List of trades
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TradeListResponse'
+        '500':
+          description: Internal server error
+
+  /api/swap/pools:
+    get:
+      tags: [Pools]
+      summary: List all liquidity pools
+      operationId: listPools
+      description: Returns up to 100 pools ordered by TVL
+      responses:
+        '200':
+          description: List of pools
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoolListResponse'
+        '500':
+          description: Internal server error
+
+  /api/swap/pools/{address}:
+    get:
+      tags: [Pools]
+      summary: Get pool details
+      operationId: getPool
+      parameters:
+        - name: address
+          in: path
+          required: true
+          schema:
+            type: string
+          description: Pool contract address
+          example: "0x1e64eeda23a884a27d4a77a1975a50d3e6720212"
+      responses:
+        '200':
+          description: Pool details
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PoolInfo'
+        '404':
+          description: Pool not found
+        '500':
+          description: Internal server error
+
+  /api/swap/stats:
+    get:
+      tags: [Stats]
+      summary: Get global DEX statistics
+      operationId: getSwapStats
+      responses:
+        '200':
+          description: Global statistics
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StatsResponse'
+        '500':
+          description: Internal server error
+
+components:
+  schemas:
+    TokenListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TokenInfo'
+        total:
+          type: integer
+          format: int64
+          description: Total number of tokens returned
+
+    TokenInfo:
+      type: object
+      properties:
+        address:
+          type: string
+          description: Token contract address
+        name:
+          type: string
+          description: Token name
+        symbol:
+          type: string
+          description: Token symbol
+        decimals:
+          type: integer
+          description: Token decimals
+        origin:
+          type: string
+          enum: ["launchpad", "external", "native"]
+          description: Token origin
+        status:
+          type: string
+          enum: ["bonding", "migrating", "trading"]
+          description: Token status
+        price_usd:
+          type: string
+          nullable: true
+          description: Current price in USD
+        price_pax:
+          type: string
+          nullable: true
+          description: Current price in PAX
+        market_cap_usd:
+          type: string
+          nullable: true
+          description: Market cap in USD
+        volume_24h_usd:
+          type: string
+          nullable: true
+          description: 24-hour volume in USD
+
+    TokenDetailResponse:
+      type: object
+      properties:
+        data:
+          $ref: '#/components/schemas/TokenDetail'
+
+    TokenDetail:
+      type: object
+      properties:
+        address:
+          type: string
+          description: Token contract address
+        name:
+          type: string
+        symbol:
+          type: string
+        decimals:
+          type: integer
+        total_supply:
+          type: string
+          description: Total token supply
+        origin:
+          type: string
+          enum: ["launchpad", "external", "native"]
+        status:
+          type: string
+          enum: ["bonding", "migrating", "trading"]
+        price_usd:
+          type: string
+          nullable: true
+        price_pax:
+          type: string
+          nullable: true
+        market_cap_usd:
+          type: string
+          nullable: true
+        bonding_curve_address:
+          type: string
+          nullable: true
+          description: Associated bonding curve address
+        v3_pool_address:
+          type: string
+          nullable: true
+          description: V3 pool address after migration
+        v2_pair_address:
+          type: string
+          nullable: true
+          description: V2 pair address if exists
+        created_at:
+          type: integer
+          format: int64
+          description: Token creation timestamp
+        migrated_at:
+          type: integer
+          format: int64
+          nullable: true
+          description: Migration timestamp
+
+    CandleListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/CandleInfo'
+
+    CandleInfo:
+      type: object
+      properties:
+        t:
+          type: integer
+          format: int64
+          description: Timestamp
+        o:
+          type: string
+          description: Open price
+        h:
+          type: string
+          description: High price
+        l:
+          type: string
+          description: Low price
+        c:
+          type: string
+          description: Close price
+        v:
+          type: string
+          description: Volume
+
+    TradeListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TradeInfo'
+
+    TradeInfo:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Trade ID
+        tx_hash:
+          type: string
+          description: Transaction hash
+        side:
+          type: string
+          enum: ["buy", "sell"]
+          description: Trade side
+        amount:
+          type: string
+          description: Token amount
+        price:
+          type: string
+          description: Price in PAX
+        value_usd:
+          type: string
+          description: Trade value in USD
+        trader:
+          type: string
+          description: Trader address
+        source:
+          type: string
+          enum: ["bonding_curve", "v3_pool", "v2_pair", "native_swap"]
+          description: Trade source
+        timestamp:
+          type: integer
+          format: int64
+          description: Unix timestamp
+
+    PoolListResponse:
+      type: object
+      properties:
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/PoolInfo'
+
+    PoolInfo:
+      type: object
+      properties:
+        address:
+          type: string
+          description: Pool contract address
+        pool_type:
+          type: string
+          enum: ["v2", "v3"]
+          description: Pool type
+        token0:
+          type: string
+          description: First token address
+        token1:
+          type: string
+          description: Second token address
+        fee_tier:
+          type: integer
+          nullable: true
+          description: Fee tier in basis points (V3 only)
+        tvl_usd:
+          type: string
+          nullable: true
+          description: Total value locked in USD
+        volume_24h_usd:
+          type: string
+          nullable: true
+          description: 24-hour volume in USD
+
+    StatsResponse:
+      type: object
+      properties:
+        pax_usd:
+          type: string
+          description: Current PAX/USD price
+        total_tokens:
+          type: integer
+          format: int64
+          description: Total indexed tokens
+        total_pools:
+          type: integer
+          format: int64
+          description: Total liquidity pools
+        total_volume_24h_usd:
+          type: string
+          description: Total 24-hour volume in USD
+        total_tvl_usd:
+          type: string
+          description: Total value locked in USD
