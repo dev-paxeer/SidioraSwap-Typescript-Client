@@ -3,9 +3,7 @@ import './globals.css';
 
 export const metadata: Metadata = {
   title: 'SidioraGraph SwapDex API — Playground',
-  description: 'API for token trading on SidioraSwap DEX (Uniswap V2/V3 compatible).
-Provides token listings, pool info, candles, trades, and global stats.
-',
+  description: 'API for token trading on SidioraSwap DEX (Uniswap V2/V3 compatible). Provides token listings, pool info, candles, trades, and global stats.',
 };
 
 export default function RootLayout({
