@@ -53,9 +53,7 @@ export interface PlaygroundConfig {
 
 const config: PlaygroundConfig = {
   name: 'SidioraGraph SwapDex API',
-  description: 'API for token trading on SidioraSwap DEX (Uniswap V2/V3 compatible).
-Provides token listings, pool info, candles, trades, and global stats.
-',
+  description: 'API for token trading on SidioraSwap DEX (Uniswap V2/V3 compatible). Provides token listings, pool info, candles, trades, and global stats.',
   baseUrl: 'https://us-east-1.ag-v2api.sidiora.xyz',
   specPath: './openapi.yaml',
   theme: {
